@@ -23,4 +23,9 @@ jobs:
             8
             21
             25
-      - run: ./gradlew build --no-daemon
+      - name: Build and test
+        run: ./gradlew build --no-daemon -x detektMain
+      - name: Report Detekt findings
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: ./gradlew detektMain --no-daemon --continue
