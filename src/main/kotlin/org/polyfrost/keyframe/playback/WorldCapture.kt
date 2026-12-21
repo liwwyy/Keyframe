@@ -530,6 +530,7 @@ object WorldCapture {
 	}
 
 	private fun encoder(protocol: ProtocolInfo<*>): (Packet<*>) -> ByteArray {
+		// The codec checks each packet against the chosen protocol at encode time.
 		@Suppress("UNCHECKED_CAST")
 		val codec = protocol.codec() as StreamCodec<ByteBuf, Packet<*>>
 		return { packet ->

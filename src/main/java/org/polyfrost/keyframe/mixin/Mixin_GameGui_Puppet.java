@@ -19,6 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Gui.class)
 abstract class Mixin_GameGui_Puppet {
+	// The target GUI reads the shadowed timestamp when animating health.
 	@SuppressWarnings("UnusedVariable")
 	@Shadow
 	private long lastHealthAnimationTime;

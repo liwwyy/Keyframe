@@ -19,6 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 //?} else
 /*@Mixin(Gui.class)*/
 abstract class Mixin_Hud_Puppet {
+	// The target HUD reads the shadowed timer when rendering health.
 	@SuppressWarnings("UnusedVariable")
 	@Shadow
 	private long healthBlinkTime;

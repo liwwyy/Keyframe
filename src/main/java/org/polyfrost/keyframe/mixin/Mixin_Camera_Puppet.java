@@ -29,6 +29,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Camera.class)
 abstract class Mixin_Camera_Puppet {
+	// Minecraft reads the shadowed field to determine whether the camera is detached.
 	@SuppressWarnings("UnusedVariable")
 	@Shadow private boolean detached;
 	@Shadow @Final private Quaternionf rotation;

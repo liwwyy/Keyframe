@@ -19,16 +19,19 @@ abstract class Mixin_Window_Editor {
 	@Shadow
 	private int height;
 
+	// The target Window reads the shadowed GUI scale.
 	@SuppressWarnings("UnusedVariable")
 	@Shadow
 	private int scale;
 
+	// The target Window reads the shadowed scaled width.
 	@SuppressWarnings("UnusedVariable")
 	@Shadow
 	@Final
 	@Mutable
 	private double scaledWidth;
 
+	// The target Window reads the shadowed scaled height.
 	@SuppressWarnings("UnusedVariable")
 	@Shadow
 	@Final
