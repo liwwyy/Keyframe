@@ -34,12 +34,12 @@ if (isOrnithe) {
         isTransitive = false
     }
     val bundledCeleritas = layout.buildDirectory.dir("bundled-celeritas")
-    val extractCeleritas by tasks.registering(Sync::class) {
+    val extractCeleritas = tasks.register<Sync>("extractCeleritas") {
         from(argentumArchive.elements.map { archives ->
             archives.map { zipTree(it.asFile) }
         }) {
             include("META-INF/jars/celeritas-common-*.jar")
-            eachFile { path = name }
+            eachFile { path = "celeritas-common.jar" }
             includeEmptyDirs = false
         }
         into(bundledCeleritas)
@@ -47,7 +47,7 @@ if (isOrnithe) {
     dependencies {
         // Argentum already ships the matching Celeritas JAR at runtime.
         modCompileOnly(argentum)
-        compileOnly(files(bundledCeleritas.map { it.asFileTree }).builtBy(extractCeleritas))
+        compileOnly(files(bundledCeleritas.map { it.file("celeritas-common.jar") }).builtBy(extractCeleritas))
     }
 }
 
