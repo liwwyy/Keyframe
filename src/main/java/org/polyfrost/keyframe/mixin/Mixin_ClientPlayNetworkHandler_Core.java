@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+import org.jspecify.annotations.Nullable;
 //? if 1.8.9 {
 /*import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.client.Minecraft;
@@ -47,7 +48,7 @@ abstract class Mixin_ClientPlayNetworkHandler_Core {
 	}
 
 	@ModifyExpressionValue(method = "handleCustomPayload", at = @At(value = "FIELD", target = "Lnet/minecraft/client/Minecraft;screen:Lnet/minecraft/client/gui/screens/Screen;"))
-	private Screen keyframe$tradeOffersForPreview(Screen screen) {
+	private @Nullable Screen keyframe$tradeOffersForPreview(@Nullable Screen screen) {
 		return Keyframe.INSTANCE.getPreviewing() ? ScreenReplay.INSTANCE.getPreviewed() : screen;
 	}
 

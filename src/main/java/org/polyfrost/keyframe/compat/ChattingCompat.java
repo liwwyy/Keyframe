@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.compat;
 
+import org.jspecify.annotations.Nullable;
 // Keep the Java interface and static field used by the Chatting mixin bridge.
 @SuppressWarnings("PreferKotlin")
 public final class ChattingCompat {
@@ -10,7 +11,7 @@ public final class ChattingCompat {
         void keyframe$setPeeking(boolean peeking);
     }
 
-    public static Peek chatting;
+    public static @Nullable Peek chatting;
 
     private ChattingCompat() {
     }

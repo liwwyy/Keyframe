@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+import org.jspecify.annotations.Nullable;
 //? if 1.8.9 {
 /*import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
@@ -18,7 +19,7 @@ abstract class Mixin_LivingEntityRenderer_FreeCamera {
 		method = "shouldShowName(Lnet/minecraft/world/entity/LivingEntity;)Z",
 		at = @At(value = "FIELD", target = "Lnet/minecraft/client/render/entity/EntityRenderDispatcher;camera:Lnet/minecraft/world/entity/Entity;", opcode = Opcodes.GETFIELD)
 	)
-	private Entity keyframe$hideLocalNameTag(Entity camera) {
+	private @Nullable Entity keyframe$hideLocalNameTag(Entity camera) {
 		return Puppet.viewedEntity(camera);
 	}
 

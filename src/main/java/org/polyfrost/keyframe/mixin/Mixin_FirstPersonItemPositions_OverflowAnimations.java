@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+import org.jspecify.annotations.Nullable;
 //? if >1.8.9 {
 import com.bawnorton.mixinsquared.TargetHandler;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
@@ -42,7 +43,7 @@ abstract class Mixin_FirstPersonItemPositions_OverflowAnimations {
 		require = 0
 	)
 	*///?}
-	private Screen keyframe$recordedScreen(Screen screen) {
+	private @Nullable Screen keyframe$recordedScreen(@Nullable Screen screen) {
 		return Keyframe.INSTANCE.getPreviewing() ? ScreenReplay.INSTANCE.getPreviewed() : screen;
 	}
 }

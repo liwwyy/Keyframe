@@ -1,6 +1,7 @@
 package org.polyfrost.keyframe.camera;
 
 //? if >1.8.9 {
+import java.util.Objects;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -29,10 +30,10 @@ public final class ViewCapture {
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
         //? if >=1.21.11 {
-        boolean following = player != null && player.equals(camera.entity());
+        boolean following = Objects.equals(player, camera.entity());
         //?} else
-        /*boolean following = player != null && player.equals(camera.getEntity());*/
-        if (!following) {
+        /*boolean following = Objects.equals(player, camera.getEntity());*/
+        if (player == null || !following) {
             yawOffset = 0.0f;
             pitchOffset = 0.0f;
             return;

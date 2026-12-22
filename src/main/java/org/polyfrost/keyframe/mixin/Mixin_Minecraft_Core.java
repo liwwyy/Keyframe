@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+import org.jspecify.annotations.Nullable;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.client.Minecraft;
@@ -45,7 +46,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class Mixin_Minecraft_Core {
 	//? if 1.8.9 {
 	/*@Unique
-	private Connection keyframe$leaving;
+	private @Nullable Connection keyframe$leaving;
 
 	@Shadow
 	public abstract ClientPacketListener getConnection();

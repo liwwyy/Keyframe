@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+import org.jspecify.annotations.Nullable;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 //? if >1.8.9 {
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
@@ -22,7 +23,7 @@ abstract class Mixin_OneConfig_ScreenState {
 		at = @At(value = "INVOKE", target = "Lorg/polyfrost/oneconfig/api/platform/v1/ScreenPlatform;current()Ljava/lang/Object;"),
 		require = 0
 	)
-	private static Object keyframe$recordedScreen(Object screen) {
+	private static @Nullable Object keyframe$recordedScreen(@Nullable Object screen) {
 		return Keyframe.INSTANCE.getPreviewing() ? ScreenReplay.INSTANCE.getPreviewed() : screen;
 	}
 

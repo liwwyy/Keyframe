@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+import org.jspecify.annotations.Nullable;
 //? if 1.8.9 {
 /*import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.client.render.entity.PlayerRenderer;
@@ -15,7 +16,7 @@ abstract class Mixin_PlayerRenderer_FreeCamera {
 		method = "render(Lnet/minecraft/client/player/AbstractClientPlayer;DDDFF)V",
 		at = @At(value = "FIELD", target = "Lnet/minecraft/client/render/entity/EntityRenderDispatcher;camera:Lnet/minecraft/world/entity/Entity;", opcode = Opcodes.GETFIELD)
 	)
-	private Entity keyframe$showLocalPlayer(Entity camera) {
+	private @Nullable Entity keyframe$showLocalPlayer(Entity camera) {
 		return Puppet.viewedEntity(camera);
 	}
 }
