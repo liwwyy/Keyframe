@@ -26,16 +26,11 @@ repositories {
         forRepository { maven("https://maven.maxhenkel.de/repository/public") { name = "MaxHenkel" } }
         filter { includeGroup("de.maxhenkel.voicechat") }
     }
-    exclusiveContent {
-        forRepository { maven("https://maven.taumc.org/releases") { name = "TauMCCeleritas" } }
-        filter { includeGroup("org.embeddedt.celeritas") }
-    }
 }
 
 dependencies {
     if (isOrnithe) {
         modCompileOnly("maven.modrinth:argentum:${polyfrost.prop("deps.argentum")}")
-        compileOnly("org.embeddedt.celeritas:celeritas-common:${polyfrost.prop("deps.celeritas")}") { isTransitive = false }
     } else {
         compileOnly("de.maxhenkel.voicechat:voicechat-api:2.6.20")
     }

@@ -9,7 +9,6 @@ deps.oneconfig = "1.11.2"
 ["1.8.9"]
 deps.pylon = "0.2.9"
 deps.argentum = "1.3.1"
-deps.celeritas = "2.6.0-dev.3"
 deps.better_screens = "dSC7qnMw"
 
 ["1.21.1"]
