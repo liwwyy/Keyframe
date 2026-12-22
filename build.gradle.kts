@@ -28,10 +28,31 @@ repositories {
     }
 }
 
+if (isOrnithe) {
+    val argentum = "maven.modrinth:argentum:${polyfrost.prop("deps.argentum")}"
+    val argentumArchive = configurations.detachedConfiguration(dependencies.create(argentum)).apply {
+        isTransitive = false
+    }
+    val bundledCeleritas = layout.buildDirectory.dir("bundled-celeritas")
+    val extractCeleritas by tasks.registering(Sync::class) {
+        from(argentumArchive.elements.map { archives ->
+            archives.map { zipTree(it.asFile) }
+        }) {
+            include("META-INF/jars/celeritas-common-*.jar")
+            eachFile { path = name }
+            includeEmptyDirs = false
+        }
+        into(bundledCeleritas)
+    }
+    dependencies {
+        // Argentum already ships the matching Celeritas JAR at runtime.
+        modCompileOnly(argentum)
+        compileOnly(files(bundledCeleritas.map { it.asFileTree }).builtBy(extractCeleritas))
+    }
+}
+
 dependencies {
-    if (isOrnithe) {
-        modCompileOnly("maven.modrinth:argentum:${polyfrost.prop("deps.argentum")}")
-    } else {
+    if (!isOrnithe) {
         compileOnly("de.maxhenkel.voicechat:voicechat-api:2.6.20")
     }
 
