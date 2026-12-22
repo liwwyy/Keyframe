@@ -39,6 +39,7 @@ data class ExportSettings(
 	val cameraEase: CameraEase = CameraEase.SMOOTH,
 	val timeOfDay: Int? = null,
 	val part: String? = null,
+	val quietLeadIn: Boolean = true,
 ) {
 	val renderFps: Int get() = fps * blurSamples
 
@@ -90,8 +91,8 @@ internal fun formatProblem(encoder: VideoEncoder, container: Container, colorFor
 }
 
 private val FASTEST_FIRST = listOf(
-	VideoEncoder.NVENC_H264, VideoEncoder.AMF_H264, VideoEncoder.QSV_H264, VideoEncoder.VAAPI_H264,
-	VideoEncoder.NVENC_HEVC, VideoEncoder.AMF_HEVC, VideoEncoder.QSV_HEVC, VideoEncoder.VAAPI_HEVC,
+	VideoEncoder.NVENC_H264, VideoEncoder.AMF_H264, VideoEncoder.QSV_H264, VideoEncoder.VAAPI_H264, VideoEncoder.VIDEOTOOLBOX_H264,
+	VideoEncoder.NVENC_HEVC, VideoEncoder.AMF_HEVC, VideoEncoder.QSV_HEVC, VideoEncoder.VAAPI_HEVC, VideoEncoder.VIDEOTOOLBOX_HEVC,
 	VideoEncoder.NVENC_AV1, VideoEncoder.VAAPI_AV1,
 	VideoEncoder.X264, VideoEncoder.SVT_AV1, VideoEncoder.X265, VideoEncoder.VP9, VideoEncoder.PRORES, VideoEncoder.FFV1,
 )

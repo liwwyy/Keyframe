@@ -1,7 +1,7 @@
 mod.id = "keyframe"
 mod.name = "Keyframe"
 mod.group = "org.polyfrost.keyframe"
-mod.version = "1.0.0-rc.20"
+mod.version = "1.0.0-rc.23"
 
 deps.fabric_loader = "0.20.1"
 deps.oneconfig = "1.11.2"

@@ -77,6 +77,8 @@ enum class VideoEncoder(
 	QSV_HEVC("hevc_qsv", Codec.HEVC, "-global_quality {q}", YUV420_8_10),
 	VAAPI_H264("h264_vaapi", Codec.H264, "-rc_mode CQP -qp {q}", YUV420_ONLY, vaapi = true, bitrateArgs = "-rc_mode VBR $PLAIN_BITRATE"),
 	VAAPI_HEVC("hevc_vaapi", Codec.HEVC, "-rc_mode CQP -qp {q}", YUV420_8_10, vaapi = true, bitrateArgs = "-rc_mode VBR $PLAIN_BITRATE"),
+	VIDEOTOOLBOX_H264("h264_videotoolbox", Codec.H264, "-q:v {vtq}", YUV420_ONLY),
+	VIDEOTOOLBOX_HEVC("hevc_videotoolbox", Codec.HEVC, "-q:v {vtq} -tag:v hvc1", YUV420_ONLY, bitrateArgs = "$PLAIN_BITRATE -tag:v hvc1"),
 	VAAPI_AV1("av1_vaapi", Codec.AV1, "-rc_mode CQP -qp {qindex}", YUV420_8_10, vaapi = true, bitrateArgs = "-rc_mode VBR $PLAIN_BITRATE"),
 	PRORES("prores_ks", Codec.PRORES, "", setOf(ColorFormat.YUV422_10, ColorFormat.YUV444_10), bitrateArgs = ""),
 	FFV1("ffv1", Codec.FFV1, "", ALL_FORMATS, bitrateArgs = ""),
@@ -123,7 +125,7 @@ object Ffmpeg {
 		),
 	)
 
-	private val HARDWARE = VideoEncoder.entries.filter { it.ffmpegName.substringAfter('_') in setOf("nvenc", "amf", "qsv", "vaapi") }
+	private val HARDWARE = VideoEncoder.entries.filter { it.ffmpegName.substringAfter('_') in setOf("nvenc", "amf", "qsv", "vaapi", "videotoolbox") }
 
 	private val systemWithHardware: Path? by lazy {
 		onPath(System.getenv("PATH").orEmpty(), if (File.separatorChar == '\\') "ffmpeg.exe" else "ffmpeg")
@@ -197,7 +199,7 @@ object Ffmpeg {
 		val rate = if (settings.videoBitrate > 0) {
 			settings.encoder.bitrateArgs.replace("{b2}", "${settings.videoBitrate * 2}").replace("{b}", "${settings.videoBitrate}")
 		} else {
-			settings.encoder.qualityArgs.replace("{q}", "${settings.quality}").replace("{qindex}", "${settings.quality * 4}")
+			settings.encoder.qualityArgs.replace("{q}", "${settings.quality}").replace("{qindex}", "${settings.quality * 4}").replace("{vtq}", "${Math.clamp(100L - settings.quality * 2, 1, 100)}")
 		}
 		addAll(splitArgs(rate))
 		addAll(listOf("-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"))
@@ -274,7 +276,7 @@ object Ffmpeg {
 		val streams = settings.audioStreams
 		fun label(name: String, stream: Int) = if (stream == 0) name else "${name}_$stream"
 		durations.indices.forEach { i ->
-			chains += "[$i:v]settb=AVTB,setpts=PTS-STARTPTS,fps=${settings.fps}[v$i]"
+			chains += "[$i:v]settb=AVTB,setpts=PTS-STARTPTS,fps=${settings.fps},settb=AVTB[v$i]"
 			for (s in 0 until streams) {
 				val input = if (streams == 1) "[$i:a]" else "[$i:a:$s]"
 				chains += "${input}aresample=$AUDIO_SAMPLE_RATE,asetpts=PTS-STARTPTS[${label("a$i", s)}]"

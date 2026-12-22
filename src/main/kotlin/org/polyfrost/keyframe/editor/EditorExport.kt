@@ -1,7 +1,6 @@
 package org.polyfrost.keyframe.editor
 
 import net.minecraft.client.Minecraft
-import net.minecraft.util.Util
 import org.polyfrost.keyframe.KeyframeMod
 import org.polyfrost.keyframe.KeyframeConfig
 //? if <1.21.1 {
@@ -17,6 +16,7 @@ import org.polyfrost.keyframe.export.ExportSettings
 import org.polyfrost.keyframe.export.Ffmpeg
 import org.polyfrost.keyframe.export.TitleSpan
 import org.polyfrost.keyframe.export.ffmpegInstallRoot
+import org.polyfrost.keyframe.export.hideHome
 import org.polyfrost.keyframe.export.exportFrames
 import org.polyfrost.keyframe.export.roughExportBytes
 import org.polyfrost.keyframe.export.sizedTo
@@ -52,7 +52,7 @@ object EditorExport {
 		val needed = roughExportBytes(settings, seconds)
 		val free = freeBytes(settings.outputDir)
 		if (free < needed) return "Not enough disk space: this video needs about ${needed shr 20} MB and only ${free shr 20} MB is free. Free some up or pick another output folder"
-		val stem = "keyframe-${Util.getFilenameFormattedDateTime()}"
+		val stem = Editor.projectName
 		job = Job(project, settings, stem, settings.outputDir.resolve(".$stem-parts"))
 		return null
 	}
@@ -82,7 +82,7 @@ object EditorExport {
 			Keyframe.start(file, partSettings(job, index), Clip(clip.start, clip.end), entries = Editor.info(clip)?.entries.orEmpty())
 		} catch (e: Exception) {
 			LOGGER.error("Could not render {}", clip.file, e)
-			Notifications.error("Keyframe", "Could not render part ${index + 1}: ${e.message}")
+			Notifications.error("Keyframe", hideHome("Could not render part ${index + 1}: ${e.message}"))
 			abort(job)
 		}
 	}
@@ -105,6 +105,7 @@ object EditorExport {
 			timeOfDay = clip.timeOfDay,
 			blurSamples = if (clip.skipBlur) 1 else job.settings.blurSamples,
 			part = if (job.clips.size > 1) "Rendering clip ${index + 1} of ${job.clips.size}" else null,
+			quietLeadIn = job.clips.getOrNull(index - 1).let { it == null || it.file != clip.file || it.end != clip.start },
 		)
 	}
 
@@ -119,19 +120,20 @@ object EditorExport {
 		val settings = job.settings
 		val mc = Minecraft.getInstance()
 		val parts = job.clips.indices.map { partFile(job, it)!! }
-		val output = settings.outputDir.resolve("${job.stem}.${settings.container.extension}")
+		val extension = settings.container.extension
+		val output = generateSequence(1) { it + 1 }.map { settings.outputDir.resolve(if (it == 1) "${job.stem}.$extension" else "${job.stem} $it.$extension") }.first { !Files.exists(it) }
 		thread(name = "Keyframe Export", isDaemon = true) {
 			val failure = try {
 				join(Ffmpeg.resolve(settings.ffmpegPath, ffmpegInstallRoot), job, parts, output)
 			} catch (e: IOException) {
 				e.message ?: e.toString()
 			}
-			if (failure == null) clean(job) else LOGGER.warn("Could not join the parts in {}: {}", job.parts, failure)
+			if (failure == null) clean(job) else LOGGER.warn(hideHome("Could not join the parts in ${job.parts}: $failure"))
 			mc.execute {
 				if (failure == null) {
 					Notifications.send("Keyframe", "Saved ${output.fileName}. Click to open the folder", NotificationType.SUCCESS, onClick = Runnable { DesktopHelper.open(output.parent.toFile()) })
 				} else {
-					Notifications.error("Keyframe", "Could not join the parts: $failure. They are in ${job.parts}")
+					Notifications.error("Keyframe", hideHome("Could not join the parts: ${failure.lines().last().take(200)}. They are in ${job.parts}"))
 				}
 				Editor.open()
 			}
@@ -157,7 +159,7 @@ object EditorExport {
 			.start()
 		process.outputStream.close()
 		val exit = process.waitFor()
-		if (exit != 0) return Files.readString(log).trim().takeLast(300).ifEmpty { "ffmpeg exited with code $exit" }
+		if (exit != 0) return Files.readString(log).trim().ifEmpty { "ffmpeg exited with code $exit" }
 		Files.move(joined, output, StandardCopyOption.ATOMIC_MOVE)
 		return null
 	}

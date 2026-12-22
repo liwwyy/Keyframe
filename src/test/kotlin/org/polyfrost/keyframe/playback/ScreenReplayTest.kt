@@ -14,7 +14,10 @@ import kotlin.test.assertTrue
 class ScreenReplayTest {
 	@Test
 	fun commandsAreRedacted() {
-		assertEquals("/", redactCommand("/login hunter2"))
+		assertEquals("/login ", redactCommand("/login hunter2"))
+		assertEquals("/authme:reg ", redactCommand("/authme:reg a a"))
+		assertEquals("/L", redactCommand("/L"))
+		assertEquals("/gamemode creative", redactCommand("/gamemode creative"))
 		assertEquals("hello /there", redactCommand("hello /there"))
 	}
 
@@ -59,6 +62,8 @@ class ScreenReplayTest {
 		page = "oneconfig:keybinds",
 		dragMode = 1,
 		dragSlots = listOf(3, 7, 12),
+		tradePage = 2,
+		recipeBook = true,
 	)
 
 	@Test
@@ -66,14 +71,17 @@ class ScreenReplayTest {
 		assertEquals(state, decodeScreenState(encodeScreenState(state)))
 		val empty = ScreenState(false, false, false, "", "", 0f, emptyList(), emptyList())
 		assertEquals(empty, decodeScreenState(encodeScreenState(empty)))
-		val noDrag = state.copy(dragMode = -1, dragSlots = emptyList())
-		val beforeDrag = encodeScreenState(noDrag).let { it.copyOf(it.size - 8) }
+		val noTradePage = state.copy(tradePage = 0)
+		val beforeTradePage = encodeScreenState(noTradePage).let { it.copyOf(it.size - 4) }
+		assertEquals(noTradePage, decodeScreenState(beforeTradePage))
+		val noDrag = noTradePage.copy(dragMode = -1, dragSlots = emptyList())
+		val beforeDrag = encodeScreenState(noDrag).let { it.copyOf(it.size - 12) }
 		assertEquals(noDrag, decodeScreenState(beforeDrag))
 		val noPage = noDrag.copy(page = "")
-		val beforePage = encodeScreenState(noPage).let { it.copyOf(it.size - 12) }
+		val beforePage = encodeScreenState(noPage).let { it.copyOf(it.size - 16) }
 		assertEquals(noPage, decodeScreenState(beforePage))
 		val noHudKeys = noPage.copy(hudKeys = emptyList())
-		val beforeHudKeys = encodeScreenState(noHudKeys).let { it.copyOf(it.size - 16) }
+		val beforeHudKeys = encodeScreenState(noHudKeys).let { it.copyOf(it.size - 20) }
 		assertEquals(noHudKeys, decodeScreenState(beforeHudKeys))
 		val beforeChatScroll = beforeHudKeys.copyOf(beforeHudKeys.size - 4)
 		assertEquals(noHudKeys.copy(chatScroll = 0), decodeScreenState(beforeChatScroll))

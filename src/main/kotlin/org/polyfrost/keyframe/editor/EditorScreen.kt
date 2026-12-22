@@ -585,7 +585,7 @@ private fun RecordingRow(info: RecordingInfo, modifier: Modifier = Modifier) {
 			.clip(shape)
 			.background(background)
 			.hoverable(source)
-			.pointerInput(info) {
+			.pointerInput(info.key) {
 				detectTapGestures(
 					onTap = {
 						val mc = Minecraft.getInstance()
@@ -707,7 +707,8 @@ private fun RecordingPreview(info: RecordingInfo, modifier: Modifier = Modifier)
 private fun recordingDetail(info: RecordingInfo): String {
 	val ticks = info.clips.sumOf { it.end - it.start }.takeIf { it > 0 } ?: (info.lastTick - info.firstTick)
 	val count = info.clips.size
-	return if (count > 1) "${formatTime(ticks)} in $count clips" else formatTime(ticks)
+	val length = if (count > 1) "${formatTime(ticks)} in $count clips" else formatTime(ticks)
+	return if (info.world.isEmpty()) length else "$length · ${info.world}"
 }
 
 @Composable
@@ -733,7 +734,12 @@ internal fun PreviewArea(modifier: Modifier = Modifier) {
 			drawRect(surround, Offset(x + w, y), Size(size.width - x - w, h))
 		}
 		val flyFocus = remember { FocusRequester() }
-		LaunchedEffect(Editor.steering) { if (Editor.steering) flyFocus.requestFocus() else FreeCamera.held.clear() }
+		val dialog = Editor.shortcuts || Editor.deleting != null
+		LaunchedEffect(Editor.steering, dialog) {
+			if (dialog) Editor.releaseMouse()
+			else if (Editor.steering) flyFocus.requestFocus()
+			else FreeCamera.held.clear()
+		}
 		Box(
 			Modifier.offset(left, top)
 				.size(frameWidth, frameHeight)
@@ -956,6 +962,7 @@ internal fun TextInput(
 	unit: String? = null,
 	focusNow: Boolean = false,
 	filter: (String) -> String = { it },
+	onChange: ((String) -> Unit)? = null,
 	commit: (String) -> String,
 ) {
 	val theme = OneConfigTheme.current
@@ -964,6 +971,7 @@ internal fun TextInput(
 	val requester = remember { FocusRequester() }
 	var field by remember { mutableStateOf(TextFieldValue(value, TextRange(0, value.length))) }
 	var focused by remember { mutableStateOf(false) }
+	var original by remember { mutableStateOf(value) }
 	if (focusNow) LaunchedEffect(Unit) { requester.requestFocus() }
 	Row(
 		modifier.height(CONTROL_HEIGHT)
@@ -976,11 +984,16 @@ internal fun TextInput(
 	) {
 		BasicTextField(
 			field,
-			{ field = it.copy(text = filter(it.text)) },
+			{
+				val text = filter(it.text)
+				if (text != field.text) onChange?.invoke(text)
+				field = it.copy(text = text)
+			},
 			Modifier.weight(1f)
 				.focusRequester(requester)
 				.trackTextInputFocus()
 				.onFocusChanged {
+					if (!focused && it.isFocused) original = value
 					if (focused && !it.isFocused) field = TextFieldValue(commit(field.text))
 					focused = it.isFocused
 				}
@@ -989,7 +1002,8 @@ internal fun TextInput(
 					when (it.key) {
 						Key.Enter, Key.NumPadEnter -> focus.clearFocus()
 						Key.Escape -> {
-							field = TextFieldValue(value)
+							field = TextFieldValue(original)
+							onChange?.invoke(original)
 							focus.clearFocus()
 						}
 						else -> return@onPreviewKeyEvent false

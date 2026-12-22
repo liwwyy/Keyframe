@@ -444,7 +444,7 @@ object Puppet : PuppetCore() {
 	}
 
 	fun freePose(partialTick: Float): CameraPose? {
-		val pose = if (Keyframe.active) FreeCamera.frame(Keyframe.tick + partialTick.toDouble()) else null
+		val pose = if (Keyframe.active) FreeCamera.frame(Keyframe.time(partialTick), playerView(partialTick)) else null
 		val options = Minecraft.getInstance().options
 		if (pose != null) {
 			if (beforeFree == null) beforeFree = options.cameraType
@@ -454,6 +454,18 @@ object Puppet : PuppetCore() {
 			beforeFree = null
 		}
 		return pose
+	}
+
+	private fun playerView(partialTick: Float): CameraPose? {
+		val player = Minecraft.getInstance().player ?: return null
+		val eye = player.getEyePosition(partialTick)
+		return CameraPose(
+			eye.x, eye.y, eye.z,
+			ViewCapture.playYaw(player.getViewYRot(partialTick)),
+			ViewCapture.playPitch(player.getViewXRot(partialTick)),
+			0f,
+			ViewCapture.playerFov(),
+		)
 	}
 
 	override fun playPortalTrigger() {
@@ -875,23 +887,22 @@ object Puppet : PuppetCore() {
 		val mc = Minecraft.getInstance()
 		val player = mc.player ?: return
 		val world = mc.level ?: return
-		val pose = if (Keyframe.active) FreeCamera.frame(Keyframe.tick + tickDelta.toDouble()) else null
+		val view = CameraPose(
+			player.lastX + (player.x - player.lastX) * tickDelta,
+			player.lastY + (player.y - player.lastY) * tickDelta + player.eyeHeight,
+			player.lastZ + (player.z - player.lastZ) * tickDelta,
+			player.yRotO + (player.yRot - player.yRotO) * tickDelta + playYawOffset,
+			player.xRotO + (player.xRot - player.xRotO) * tickDelta + playPitchOffset,
+			0f,
+			mc.options.fov,
+		)
+		val pose = if (Keyframe.active) FreeCamera.frame(Keyframe.time(tickDelta), view) else null
 		if (pose == null) {
 			beforeFree?.let { mc.options.perspective = it }
 			beforeFree = null
 			freeRoll = 0f
 			freeFov = Float.NaN
-			FreeCamera.saw(
-				CameraPose(
-					player.lastX + (player.x - player.lastX) * tickDelta,
-					player.lastY + (player.y - player.lastY) * tickDelta + player.eyeHeight,
-					player.lastZ + (player.z - player.lastZ) * tickDelta,
-					player.yRotO + (player.yRot - player.yRotO) * tickDelta + playYawOffset,
-					player.xRotO + (player.xRot - player.xRotO) * tickDelta + playPitchOffset,
-					0f,
-					mc.options.fov,
-				),
-			)
+			FreeCamera.saw(view)
 			return
 		}
 		FreeCamera.saw(pose)

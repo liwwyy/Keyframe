@@ -35,7 +35,7 @@ object KeyframeMod : ClientModInitializer {
 
 	override fun onInitializeClient() {
 		KeyframeConfig.preload()
-		RecordingHud.register(KeyframeConfig.id) { Recorder.recording }
+		RecordingHud.register(KeyframeConfig.id) { Recorder.recording && !Recorder.paused }
 		Channels.install()
 		//? if >=1.21.1 {
 		Highlights.register()
@@ -54,12 +54,18 @@ object KeyframeMod : ClientModInitializer {
 				val right = menu.maxOfOrNull { it.right } ?: return@register
 				val rows = menu.filter { it.right == right }.map { it.y }.distinct().sorted()
 				val recording = Recorder.recording
-				widgets.add(Button.builder(Component.literal(if (recording) "■" else "§c●")) {
-					Recorder.toggle()
-					Minecraft.getInstance().gui.setScreen(null)
-				}.bounds(right + 4, rows[if (rows.size >= 4) 1 else 0], 20, 20)
-					.tooltip(Tooltip.create(Component.literal(if (recording) "Stop Recording" else "Start Recording")))
-					.build())
+				val y = rows[if (rows.size >= 4) 1 else 0]
+				fun add(index: Int, label: String, tooltip: String, action: () -> Unit) {
+					widgets.add(Button.builder(Component.literal(label)) {
+						action()
+						Minecraft.getInstance().gui.setScreen(null)
+					}.bounds(right + 4 + index * 24, y, 20, 20).tooltip(Tooltip.create(Component.literal(tooltip))).build())
+				}
+				add(0, if (recording) "■" else "§c●", if (recording) "Stop Recording" else "Start Recording", Recorder::toggle)
+				if (recording) {
+					add(1, if (Recorder.paused) "▶" else "||", if (Recorder.paused) "Resume Recording" else "Pause Recording", Recorder::togglePause)
+					add(2, "✕", "Cancel Recording", Recorder::cancel)
+				}
 			}
 		}
 		//?}

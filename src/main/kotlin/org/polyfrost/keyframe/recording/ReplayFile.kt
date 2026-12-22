@@ -47,6 +47,9 @@ object ReplayFile {
 
 	const val MARKER_STOP: Byte = 0
 	const val MARKER_START: Byte = 1
+	const val MARKER_PAUSE: Byte = 2
+	const val MARKER_RESUME: Byte = 3
+	const val MARKER_CANCEL: Byte = 4
 
 	const val EXTENSION = "pbrm"
 }
@@ -345,11 +348,13 @@ class ReplayReader(path: Path, protocol: Int) : Closeable {
 			last = record.tick
 			if (record.type == ReplayFile.CLIP) clip = decodeClip(record.payload)
 			if (record.type != ReplayFile.MARKER) continue
-			if (record.payload[0] == ReplayFile.MARKER_START) {
-				start = record.tick
-			} else if (start >= 0) {
-				clip = Clip(start, record.tick)
-				start = -1
+			when (record.payload[0]) {
+				ReplayFile.MARKER_START, ReplayFile.MARKER_RESUME -> start = record.tick
+				ReplayFile.MARKER_CANCEL -> start = -1
+				else -> if (start >= 0) {
+					clip = Clip(start, record.tick)
+					start = -1
+				}
 			}
 		}
 		return if (start >= 0) Clip(start, last) else clip

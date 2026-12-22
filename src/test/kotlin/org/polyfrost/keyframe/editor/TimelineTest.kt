@@ -344,6 +344,28 @@ class TimelineTest {
 	}
 
 	@Test
+	fun scanSplitsTakesAndKeepsPausedPiecesTogether() {
+		val path = Files.createTempDirectory("keyframe").resolve("2026-11-03_23-33-20-834.pbrm")
+		ReplayWriter(path, ReplayHeader(7, "26.3", UUID(0, 1), "Tester", true)).use {
+			it.write(ReplayFile.SNAPSHOT, 0, byteArrayOf(1))
+			it.write(ReplayFile.MARKER, 5, byteArrayOf(ReplayFile.MARKER_START))
+			it.write(ReplayFile.MARKER, 10, byteArrayOf(ReplayFile.MARKER_PAUSE))
+			it.write(ReplayFile.MARKER, 15, byteArrayOf(ReplayFile.MARKER_RESUME))
+			it.write(ReplayFile.MARKER, 20, byteArrayOf(ReplayFile.MARKER_STOP))
+			it.write(ReplayFile.MARKER, 30, byteArrayOf(ReplayFile.MARKER_START))
+			it.write(ReplayFile.MARKER, 35, byteArrayOf(ReplayFile.MARKER_PAUSE))
+			it.write(ReplayFile.MARKER, 40, byteArrayOf(ReplayFile.MARKER_RESUME))
+			it.write(ReplayFile.MARKER, 45, byteArrayOf(ReplayFile.MARKER_CANCEL))
+			it.write(ReplayFile.MARKER, 50, byteArrayOf(ReplayFile.MARKER_START))
+			it.write(ReplayFile.MARKER, 60, byteArrayOf(ReplayFile.MARKER_STOP))
+		}
+
+		val takes = scanRecording(path, 7).splitClips()
+		assertEquals(listOf(listOf(Clip(5, 10), Clip(15, 20)), listOf(Clip(50, 60))), takes.map { it.clips })
+		assertEquals(listOf(Clip(5, 20), Clip(50, 60)), takes.map { it.clip })
+	}
+
+	@Test
 	fun clipFilesSplitIntoOneEntryPerClip() {
 		val path = Files.createTempDirectory("keyframe").resolve("2026-11-03_23-33-20-834.clip.pbrm")
 		ReplayWriter(path, ReplayHeader(7, "26.3", UUID(0, 1), "Tester", true)).use {

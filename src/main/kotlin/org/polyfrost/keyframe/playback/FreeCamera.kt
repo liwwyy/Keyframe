@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.playback
 
+import org.polyfrost.keyframe.KeyframeConfig
 import org.polyfrost.keyframe.compat.CursorLock
 import org.polyfrost.keyframe.compat.mouseSensitivity
 import org.polyfrost.keyframe.compat.realNanos
@@ -16,6 +17,13 @@ import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.ln
 import kotlin.math.sin
+import net.minecraft.client.Minecraft
+import net.minecraft.world.phys.AABB
+//? if >1.8.9 {
+import net.minecraft.world.entity.Entity
+import net.minecraft.world.phys.Vec3
+import net.minecraft.world.phys.shapes.CollisionContext
+//?}
 
 private const val SPECTATOR_FLYING_SPEED = 0.05
 private const val FLYING_SPEED_STEP = 0.005
@@ -30,6 +38,7 @@ private const val TICKS_PER_SECOND = 20.0
 private const val HORIZONTAL_DRAG = 0.91
 private const val VERTICAL_DRAG = 0.6
 private const val STILL = 1e-3
+private const val CAMERA_RADIUS = 0.1
 
 internal fun lookDegreesPerPixel(sensitivity: Float): Float {
 	val scale = sensitivity * 0.6f + 0.2f
@@ -134,9 +143,9 @@ object FreeCamera {
 		current = null
 	}
 
-	fun frame(time: Double): CameraPose? {
+	fun frame(time: Double, view: CameraPose?): CameraPose? {
 		if (steering) CursorLock.motion(::look)
-		val pose = fly?.let(::move) ?: cameraPose(keys, ease, time)
+		val pose = fly?.let(::move) ?: cameraPose(keys, ease, time, view)
 		current = pose.takeIf { Keyframe.active }
 		return current
 	}
@@ -160,10 +169,14 @@ object FreeCamera {
 		val dx = glide(vx, (-sin(yaw) * forward - cos(yaw) * right) * target, HORIZONTAL_DRAG, seconds).also { vx = it.first }.second
 		val dy = glide(vy, axis(FlyInput.UP, FlyInput.DOWN) * verticalSpeed, VERTICAL_DRAG, seconds).also { vy = it.first }.second
 		val dz = glide(vz, (cos(yaw) * forward - sin(yaw) * right) * target, HORIZONTAL_DRAG, seconds).also { vz = it.first }.second
+		val (mx, my, mz) = if (KeyframeConfig.freeCameraCollision) collide(pose, dx, dy, dz) else Triple(dx, dy, dz)
+		if (mx != dx) vx = 0.0
+		if (my != dy) vy = 0.0
+		if (mz != dz) vz = 0.0
 		return pose.copy(
-			x = pose.x + dx,
-			y = pose.y + dy,
-			z = pose.z + dz,
+			x = pose.x + mx,
+			y = pose.y + my,
+			z = pose.z + mz,
 			roll = (pose.roll + axis(FlyInput.TILT_RIGHT, FlyInput.TILT_LEFT) * TILT_DEGREES_PER_SECOND * seconds * boost).toFloat(),
 			fov = Math.clamp(pose.fov + axis(FlyInput.ZOOM_OUT, FlyInput.ZOOM_IN) * ZOOM_DEGREES_PER_SECOND * seconds * boost, MIN_FOV.toDouble(), MAX_FOV.toDouble()).toFloat(),
 		).also { fly = it }
@@ -174,4 +187,23 @@ object FreeCamera {
 		val fade = exp(-rate * seconds)
 		return goal + (velocity - goal) * fade to goal * seconds + (velocity - goal) * (1 - fade) / rate
 	}
+}
+
+private fun collide(pose: CameraPose, dx: Double, dy: Double, dz: Double): Triple<Double, Double, Double> {
+	val level = Minecraft.getInstance().level ?: return Triple(dx, dy, dz)
+	val box = AABB(pose.x - CAMERA_RADIUS, pose.y - CAMERA_RADIUS, pose.z - CAMERA_RADIUS, pose.x + CAMERA_RADIUS, pose.y + CAMERA_RADIUS, pose.z + CAMERA_RADIUS)
+	//? if >=26.2 {
+	val moved = Entity.collideBoundingBox(CollisionContext.empty(), Vec3(dx, dy, dz), box, level, emptyList())
+	return Triple(moved.x, moved.y, moved.z)
+	//?} elif >1.8.9 {
+	/*val moved = Entity.collideBoundingBox(null, Vec3(dx, dy, dz), box, level, emptyList())
+	return Triple(moved.x, moved.y, moved.z)
+	*///?} else {
+	/*val shapes = level.getBlockCollisions(box.expanded(dx, dy, dz))
+	var swept = box
+	val my = shapes.fold(dy) { y, shape -> shape.intersectY(swept, y) }.also { swept = swept.moved(0.0, it, 0.0) }
+	val mx = shapes.fold(dx) { x, shape -> shape.intersectX(swept, x) }.also { swept = swept.moved(it, 0.0, 0.0) }
+	val mz = shapes.fold(dz) { z, shape -> shape.intersectZ(swept, z) }
+	return Triple(mx, my, mz)
+	*///?}
 }

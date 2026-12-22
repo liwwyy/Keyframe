@@ -50,7 +50,7 @@ object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon
 	@Dropdown(
 		title = "Encoder",
 		description = "Encoders that do not work on this PC are hidden",
-		options = ["H.264 (x264)", "HEVC (x265)", "AV1 (SVT-AV1)", "VP9", "H.264 (NVENC)", "HEVC (NVENC)", "AV1 (NVENC)", "H.264 (AMF)", "HEVC (AMF)", "H.264 (Quick Sync)", "HEVC (Quick Sync)", "H.264 (VAAPI)", "HEVC (VAAPI)", "AV1 (VAAPI)", "ProRes", "FFV1"],
+		options = ["H.264 (x264)", "HEVC (x265)", "AV1 (SVT-AV1)", "VP9", "H.264 (NVENC)", "HEVC (NVENC)", "AV1 (NVENC)", "H.264 (AMF)", "HEVC (AMF)", "H.264 (Quick Sync)", "HEVC (Quick Sync)", "H.264 (VAAPI)", "HEVC (VAAPI)", "H.264 (VideoToolbox)", "HEVC (VideoToolbox)", "AV1 (VAAPI)", "ProRes", "FFV1"],
 		category = "Export",
 	)
 	var encoder = VideoEncoder.X264
@@ -127,6 +127,9 @@ object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon
 
 	@Text(title = "ffmpeg path", description = "Empty uses your system ffmpeg if it can encode on the GPU, and otherwise installs one", category = "Export")
 	var ffmpegPath = ""
+
+	@Switch(title = "Free camera collision", description = "Stops the free camera from flying through blocks", category = "Editor")
+	var freeCameraCollision = false
 
 	@Switch(title = "Keep recording through the main menu", description = "Leaving a server doesn't finish the recording, so the main menu and the next server you join end up in the same replay", category = "Recording")
 	var recordMainMenu = true
@@ -206,6 +209,15 @@ object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon
 			if (container !in it.codec.containers) setOption("container") { container = it.codec.containers.first() }
 			false
 		}
+		addCallback<Boolean>("autoEncoder") { pickEncoder(auto = it); false }
+		addCallback<Container>("container") { pickEncoder(container = it); false }
+		addCallback<ColorFormat>("colorFormat") { pickEncoder(colorFormat = it); false }
+		addCallback<SizeTarget>("sizeTarget") { pickEncoder(sizeTarget = it); false }
+		listOf(
+			"width", "height", "fps", "keyframeInterval", "autoEncoder", "encoder", "quality", "colorFormat", "container", "sizeTarget",
+			"motionBlur", "blurSamples", "shutterAngle", "outputFolder", "audio", "hud", "showChat", "showScoreboard", "showBossBars",
+			"showTitles", "showActionBar", "showHotbar", "showNameTags", "showParticles", "preview", "extraArgs", "ffmpegPath",
+		).forEach { hideIf(it) { true } }
 	}
 
 	@OptIn(ExperimentalOneConfigUiApi::class)
@@ -228,8 +240,15 @@ object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon
 		property.addMetadata("optionValues", supported)
 		property.addMetadata("optionLabels", supported.map { labels[it.ordinal] })
 		if (encoder !in supported) encoder = supported.first()
+		pickEncoder()
 		OptionWidgets.refresh(property)
 		settingsVersion++
+	}
+
+	private fun pickEncoder(auto: Boolean = autoEncoder, container: Container = this.container, colorFormat: ColorFormat = this.colorFormat, sizeTarget: SizeTarget = this.sizeTarget) {
+		if (!auto) return
+		val best = bestEncoder(supportedEncoders, container, colorFormat, sizeTarget != SizeTarget.BEST) ?: return
+		if (best != encoder) setOption("encoder") { encoder = best }
 	}
 
 	fun chosenEncoder(): VideoEncoder =

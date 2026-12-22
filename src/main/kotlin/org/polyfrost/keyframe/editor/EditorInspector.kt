@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -240,8 +241,19 @@ private fun TitleSlider(index: Int, value: Float, range: ClosedFloatingPointRang
 @Composable
 private fun TitleInspector(index: Int, title: TimelineTitle) {
 	SmallHeading("Text")
-	TextInput(title.text, Modifier.fillMaxWidth(), filter = { it.take(MAX_TITLE_LENGTH) }) { text ->
-		Editor.changeTitle(index) { it.copy(text = text) }
+	var before by remember { mutableStateOf<List<TimelineTitle>?>(null) }
+	DisposableEffect(Unit) { onDispose { before?.let(Editor::finishTitleEdit) } }
+	TextInput(
+		title.text,
+		Modifier.fillMaxWidth(),
+		filter = { it.take(MAX_TITLE_LENGTH) },
+		onChange = { text ->
+			if (before == null) before = Editor.titles
+			Editor.previewTitles(Editor.titles.toMutableList().apply { set(index, this[index].copy(text = text)) })
+		},
+	) { text ->
+		before?.let(Editor::finishTitleEdit)
+		before = null
 		text
 	}
 	SmallHeading("Position")
@@ -280,6 +292,7 @@ private fun KeyInspector(ref: KeyRef, key: CameraKey) {
 			11.sp,
 			lines = 3,
 		)
+		EaseChips(ref, key)
 		Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(PANEL_GAP)) {
 			ActionButton("Use this view", "eye") { Editor.setKeyToView(ref) }
 			ActionButton("Delete", "trash") { Editor.deleteSelected() }
@@ -300,10 +313,7 @@ private fun KeyInspector(ref: KeyRef, key: CameraKey) {
 	}
 	SmallHeading("Field of view")
 	PoseField("FOV", pose.fov, MIN_FOV..MAX_FOV, 0, Modifier.fillMaxWidth()) { v -> Editor.changeCameraKey(ref) { it.copy(pose = it.pose.copy(fov = v)) } }
-	SmallHeading("Easing to the next keyframe")
-	ChipRow {
-		KeyEase.entries.forEach { ease -> Chip(ease.label, key.ease == ease, { Editor.changeCameraKey(ref) { it.copy(ease = ease) } }) }
-	}
+	EaseChips(ref, key)
 	Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(PANEL_GAP)) {
 		ActionButton("Use this view", "eye") { Editor.setKeyToView(ref) }
 		ActionButton("Delete", "trash") { Editor.deleteSelected() }
@@ -315,6 +325,14 @@ private fun KeyInspector(ref: KeyRef, key: CameraKey) {
 		11.sp,
 		lines = 3,
 	)
+}
+
+@Composable
+private fun EaseChips(ref: KeyRef, key: CameraKey) {
+	SmallHeading("Easing to the next keyframe")
+	ChipRow {
+		KeyEase.entries.forEach { ease -> Chip(ease.label, key.ease == ease, { Editor.changeCameraKey(ref) { it.copy(ease = ease) } }) }
+	}
 }
 
 @Composable

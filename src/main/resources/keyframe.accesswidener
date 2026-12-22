@@ -123,6 +123,7 @@ accessible field net/minecraft/client/gui/components/ChatComponent chatScrollbar
 #accessible class net/minecraft/client/gui/screen/game/inventory/CreativeInventoryScreen$CreativePlayerMenu
 #accessible method net/minecraft/client/gui/screen/game/inventory/CreativeInventoryScreen$CreativePlayerMenu scrollItems (F)V
 #accessible field net/minecraft/client/gui/screen/game/inventory/CreativeInventoryScreen scrollPosition F
+#accessible field net/minecraft/client/gui/screen/game/inventory/VillagerScreen currentPage I
 #accessible field net/minecraft/client/gui/Gui title Ljava/lang/String;
 #accessible field net/minecraft/client/gui/Gui subtitle Ljava/lang/String;
 #accessible field net/minecraft/client/gui/Gui titleDuration I

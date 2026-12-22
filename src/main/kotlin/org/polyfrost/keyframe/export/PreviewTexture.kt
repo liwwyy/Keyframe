@@ -25,12 +25,14 @@ import org.polyfrost.keyframe.compat.colorTexture
 import org.polyfrost.keyframe.editor.Crop
 import org.polyfrost.keyframe.editor.Editor
 import org.polyfrost.keyframe.playback.Keyframe
+import org.polyfrost.keyframe.recording.Recorder
 import org.polyfrost.keyframe.recording.Thumbnails
 
 object PreviewTexture {
 	private var texture: GpuTexture? = null
 	private var view: GpuTextureView? = null
-	private var filled = false
+	internal var filled = false
+		private set
 
 	internal var bounds: Rect? = null
 		private set
@@ -41,6 +43,12 @@ object PreviewTexture {
 	internal fun place(bounds: Rect, crop: Crop) {
 		this.bounds = bounds
 		this.crop = crop
+	}
+
+	@JvmStatic
+	fun captureRecording() {
+		if (!Recorder.writing) return
+		Minecraft.getInstance().gameRenderer.mainRenderTarget().colorTexture?.let(Thumbnails::offerRecording)
 	}
 
 	@JvmStatic

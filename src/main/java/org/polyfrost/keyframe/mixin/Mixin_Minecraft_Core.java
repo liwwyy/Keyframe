@@ -59,6 +59,11 @@ abstract class Mixin_Minecraft_Core {
 		Keyframe.INSTANCE.pump();
 	}
 
+	@Inject(method = "tick", at = @At("RETURN"))
+	private void keyframe$markTickEnd(CallbackInfo ci) {
+		Keyframe.INSTANCE.endTick();
+	}
+
 	//? if >1.8.9 {
 	@WrapMethod(method = "pauseGame")
 	private void keyframe$gatePause(boolean suppressPauseMenu, Operation<Void> original) {

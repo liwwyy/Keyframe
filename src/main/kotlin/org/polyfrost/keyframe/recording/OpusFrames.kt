@@ -6,6 +6,7 @@ import io.github.jaredmdobson.concentus.OpusEncoder
 import java.util.concurrent.ConcurrentHashMap
 
 const val VOICE_CHAT_TRACK = "Voice chat"
+const val OWN_VOICE_TRACK = "Your voice"
 const val FRAME_SAMPLES = 960
 
 private const val SAMPLE_RATE = 48_000

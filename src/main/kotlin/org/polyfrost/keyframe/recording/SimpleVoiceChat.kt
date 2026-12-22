@@ -22,7 +22,7 @@ class SimpleVoiceChat : VoicechatPlugin {
 			Recorder.writeVoice(it.id.hashCode(), it.rawAudio, false, position)
 		}
 		registration.registerEvent(ClientReceiveSoundEvent.StaticSound::class.java) { Recorder.writeVoice(it.id.hashCode(), it.rawAudio, false) }
-		registration.registerEvent(ClientSoundEvent::class.java) { Recorder.writeVoice(SPOKEN, it.rawAudio, false) }
+		registration.registerEvent(ClientSoundEvent::class.java) { Recorder.writeVoice(SPOKEN, it.rawAudio, false, null, OWN_VOICE_TRACK) }
 	}
 
 	private companion object {

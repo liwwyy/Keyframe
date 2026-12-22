@@ -7,6 +7,8 @@ import net.minecraft.client.gui.screens.ChatScreen
 import net.minecraft.client.gui.screen.game.inventory.CreativeInventoryScreen
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.client.gui.screen.game.inventory.SurvivalInventoryScreen
+import net.minecraft.client.gui.screen.game.inventory.VillagerScreen
+import net.minecraft.inventory.menu.TraderMenu
 import net.minecraft.client.gui.screens.PauseScreen
 import net.minecraft.client.gui.widget.ListWidget
 import net.minecraft.client.gui.components.EditBox
@@ -18,6 +20,14 @@ import com.mojang.blaze3d.platform.Lighting
 import net.minecraft.client.render.vertex.DefaultVertexFormat
 import net.minecraft.client.render.vertex.Tesselator
 import net.minecraft.item.CreativeModeTab
+import io.netty.buffer.ByteBuf
+import net.minecraft.client.gui.screen.game.CommandBlockScreen
+import net.minecraft.client.gui.screen.menu.StatsListener
+import net.minecraft.core.BlockPos
+import net.minecraft.server.command.source.CommandExecutor
+import net.minecraft.world.entity.Entity
+import net.minecraft.world.level.Level
+import net.minecraft.world.phys.Vec3
 import org.polyfrost.keyframe.compat.BetterScreensCompat
 import org.polyfrost.keyframe.compat.mainRenderTarget
 import org.lwjgl.BufferUtils
@@ -50,6 +60,7 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen
 //? if >=1.21.11
 import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.core.registries.BuiltInRegistries
+import net.minecraft.world.inventory.RecipeBookMenu
 import net.minecraft.resources.Identifier
 import net.minecraft.world.inventory.Slot
 import net.minecraft.world.scores.DisplaySlot
@@ -117,6 +128,7 @@ private const val HIDE_GUI = 4
 private const val PROFILER_CHART = 8
 private const val CHAT_PEEK = 16
 private const val HUDS_HIDDEN_BY_KEY = 32
+private const val RECIPE_BOOK = 64
 private const val UNRECORDED_SCREEN_GRACE_TICKS = 2
 private const val STAGE_EXIT_TICKS = 20
 
@@ -159,6 +171,8 @@ data class ScreenState(
 	val page: String = "",
 	val dragMode: Int = -1,
 	val dragSlots: List<Int> = emptyList(),
+	val tradePage: Int = 0,
+	val recipeBook: Boolean = false,
 )
 
 internal fun encodeScreenState(state: ScreenState): ByteArray {
@@ -170,7 +184,8 @@ internal fun encodeScreenState(state: ScreenState): ByteArray {
 				(if (state.hideGui) HIDE_GUI else 0) or
 				(if (state.profilerChart) PROFILER_CHART else 0) or
 				(if (state.chatPeek) CHAT_PEEK else 0) or
-				(if (state.hudsHiddenByKey) HUDS_HIDDEN_BY_KEY else 0),
+				(if (state.hudsHiddenByKey) HUDS_HIDDEN_BY_KEY else 0) or
+				(if (state.recipeBook) RECIPE_BOOK else 0),
 		)
 		writeText(state.screen)
 		writeText(state.creativeTab)
@@ -186,6 +201,7 @@ internal fun encodeScreenState(state: ScreenState): ByteArray {
 		writeInt(state.dragMode)
 		writeInt(state.dragSlots.size)
 		state.dragSlots.forEach { writeInt(it) }
+		writeInt(state.tradePage)
 	}
 	return bytes.toByteArray()
 }
@@ -210,6 +226,8 @@ internal fun decodeScreenState(payload: ByteArray): ScreenState? = try {
 			if (available() == 0) "" else readText(),
 			if (available() == 0) -1 else readInt(),
 			if (available() == 0) emptyList() else readList { readInt() },
+			if (available() == 0) 0 else readInt(),
+			flags and RECIPE_BOOK != 0,
 		)
 	}
 } catch (_: IOException) {
@@ -259,7 +277,13 @@ internal class ChangedPayload {
 internal fun <N> flattened(nodes: List<N>, children: (N) -> List<N>): List<N> =
 	nodes.flatMap { listOf(it) + flattened(children(it), children) }
 
-internal fun redactCommand(text: String): String = if (text.startsWith("/")) "/" else text
+private val AUTH_COMMANDS = setOf("login", "l", "log", "register", "reg", "changepassword", "changepw", "cp", "unregister", "unreg", "premium")
+
+internal fun redactCommand(text: String): String {
+	if (!text.startsWith("/")) return text
+	val name = text.substring(1).substringBefore(' ')
+	return if (name.lowercase().substringAfter(':') in AUTH_COMMANDS) text.substring(0, minOf(text.length, name.length + 2)) else text
+}
 
 internal fun construct(type: Class<*>, context: List<Any>): Any? {
 	if (Modifier.isAbstract(type.modifiers)) return null
@@ -456,7 +480,7 @@ abstract class ScreenReplayCore {
 		return try {
 			val type = Class.forName(name, false, javaClass.classLoader)
 			if (!Screen::class.java.isAssignableFrom(type)) return null
-			construct(type, listOfNotNull(current, pauseScreen(), mc.options, player, mc.level, mc, false, PolyPlusCompat.style(name, recordedStyle))) as Screen?
+			construct(type, listOfNotNull(current, pauseScreen(), mc.options, player, player?.stats, mc.level, mc, false, PolyPlusCompat.style(name, recordedStyle))) as Screen?
 		} catch (e: ReflectiveOperationException) {
 			logger.warn("Could not rebuild screen {}", name, e)
 			null
@@ -477,7 +501,11 @@ object ScreenReplay : ScreenReplayCore() {
 	var extractingPreview = false
 		private set
 
+	@JvmField
+	var bookScale = 1f
+
 	override fun applyToScreen(screen: Screen, state: ScreenState) {
+		applyRecipeBook(screen, state.recipeBook)
 		val creative = screen as? CreativeModeInventoryScreen
 		if (creative != null) {
 			Identifier.tryParse(state.creativeTab)?.let(BuiltInRegistries.CREATIVE_MODE_TAB::getValue)?.let(creative::setSelectedTab)
@@ -507,6 +535,24 @@ object ScreenReplay : ScreenReplayCore() {
 			}
 		}
 		if (screen is AbstractContainerScreen<*>) applyDrag(screen, state)
+	}
+
+	//? if >=1.21.11 {
+	private fun recipeBookMenu(screen: Screen?): RecipeBookMenu? = (screen as? AbstractContainerScreen<*>)?.menu as? RecipeBookMenu
+	//?} else
+	//private fun recipeBookMenu(screen: Screen?): RecipeBookMenu<*, *>? = (screen as? AbstractContainerScreen<*>)?.menu as? RecipeBookMenu<*, *>
+
+	private fun recipeBookOpen(screen: Screen?): Boolean {
+		val menu = recipeBookMenu(screen) ?: return false
+		return Minecraft.getInstance().player?.recipeBook?.isOpen(menu.recipeBookType) == true
+	}
+
+	private fun applyRecipeBook(screen: Screen, open: Boolean) {
+		val menu = recipeBookMenu(screen) ?: return
+		val book = Minecraft.getInstance().player?.recipeBook ?: return
+		if (book.isOpen(menu.recipeBookType) == open) return
+		book.setOpen(menu.recipeBookType, open)
+		screen.init(screen.width, screen.height)
 	}
 
 	private fun applyDrag(screen: AbstractContainerScreen<*>, state: ScreenState) {
@@ -580,6 +626,7 @@ object ScreenReplay : ScreenReplayCore() {
 				OneConfigPages.sample(screen),
 				dragMode(screen),
 				dragSlots(screen),
+				recipeBook = recipeBookOpen(screen),
 			),
 		)
 	}
@@ -762,6 +809,10 @@ object ScreenReplay : ScreenReplayCore() {
 			creative.scrollPosition = state.creativeScroll
 			(creative.menu as CreativeInventoryScreen.CreativePlayerMenu).scrollItems(state.creativeScroll)
 		}
+		if (screen is VillagerScreen && screen.currentPage != state.tradePage) {
+			screen.currentPage = state.tradePage
+			(screen.menu as TraderMenu).setRecipeIndex(state.tradePage)
+		}
 		if (screen is AbstractContainerScreen) applyDrag(screen, state)
 	}
 
@@ -813,6 +864,7 @@ object ScreenReplay : ScreenReplayCore() {
 				OneConfigPages.sample(screen),
 				dragMode(screen),
 				dragSlots(screen),
+				(screen as? VillagerScreen)?.currentPage ?: 0,
 			),
 		)
 	}
@@ -828,11 +880,16 @@ object ScreenReplay : ScreenReplayCore() {
 		try {
 			val mc = Minecraft.getInstance()
 			val window = Window(mc)
-			screen.init(mc, window.width, window.height)
+			init(screen, mc, window.width, window.height)
 		} catch (e: RuntimeException) {
 			previewed = null
 			drop(e)
 		}
+	}
+
+	private fun init(screen: Screen, mc: Minecraft, width: Int, height: Int) {
+		screen.init(mc, width, height)
+		(screen as? StatsListener)?.onStatsReady()
 	}
 
 	override var chatScroll: Int
@@ -861,7 +918,7 @@ object ScreenReplay : ScreenReplayCore() {
 			val scale = window.width.toFloat() / guiWidth
 			val pointer = cursor?.let { CursorSample(it.time, it.x * scale, it.y * scale, it.guiScale) }
 			try {
-				if (screen.width != window.width || screen.height != window.height) screen.init(mc, window.width, window.height)
+				if (screen.width != window.width || screen.height != window.height) init(screen, mc, window.width, window.height)
 				drawingPreview = screen
 				try {
 					if (!drawDetached(screen, pointer)) screen.render(pointer?.mouseX ?: -1, pointer?.mouseY ?: -1, deltaTracker.getGameTimeDeltaTicks())
@@ -938,8 +995,19 @@ object ScreenReplay : ScreenReplayCore() {
 		CreativeInventoryScreen::class.java.name -> player?.let { CreativeInventoryScreen(it) }
 		PauseScreen::class.java.name -> PauseScreen()
 		ChatScreen::class.java.name -> ChatScreen()
+		CommandBlockScreen::class.java.name -> CommandBlockScreen(ReplayedCommandBlock())
 		"" -> null
 		else -> reflect(name, player, current)
+	}
+
+	private class ReplayedCommandBlock : CommandExecutor() {
+		override fun markDirty() {}
+		override fun getType() = 0
+		override fun writeInfo(buf: ByteBuf) {}
+		override fun getCommandSourceBlockPos(): BlockPos? = null
+		override fun getCommandSourcePos(): Vec3? = null
+		override fun getCommandSourceWorld(): Level? = Minecraft.getInstance().level
+		override fun asEntity(): Entity? = null
 	}
 
 	fun sampleCursor(deltaTracker: DeltaTracker): ByteArray {

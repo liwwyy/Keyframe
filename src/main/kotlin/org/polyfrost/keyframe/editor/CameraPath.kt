@@ -35,11 +35,11 @@ data class CameraPose(
 data class CameraKey(val tick: Int, val pose: CameraPose, val player: Boolean = false, val ease: KeyEase = KeyEase.AUTO)
 
 enum class KeyEase(val label: String) {
-	AUTO("Auto"),
+	AUTO("Linear"),
 	IN("Ease in"),
 	OUT("Ease out"),
 	IN_OUT("Ease in/out"),
-	HOLD("Hold");
+	HOLD("Cut");
 
 	fun apply(t: Double): Double = when (this) {
 		AUTO -> t
@@ -52,18 +52,27 @@ enum class KeyEase(val label: String) {
 
 enum class CameraEase(val label: String) {
 	SMOOTH("Smooth"),
+	MOMENTUM("Momentum"),
 	LINEAR("Linear"),
 }
 
 internal fun withKey(keys: List<CameraKey>, key: CameraKey): List<CameraKey> = (keys.filter { it.tick != key.tick } + key).sortedBy { it.tick }
 
-internal fun cameraPose(keys: List<CameraKey>, ease: CameraEase, time: Double): CameraPose? {
+internal fun cameraPose(keys: List<CameraKey>, ease: CameraEase, time: Double, view: CameraPose? = null): CameraPose? {
 	if (keys.isEmpty()) return null
-	val at = maxOf(keys.indexOfLast { it.tick <= time }, 0)
-	if (keys[at].player) return null
-	val start = keys.subList(0, at).indexOfLast { it.player } + 1
-	val end = keys.subList(at, keys.size).indexOfFirst { it.player }.let { if (it < 0) keys.size else at + it }
-	return pathPose(keys.subList(start, end), ease, time)
+	fun glides(key: CameraKey) = view != null && key.ease != KeyEase.AUTO && key.ease != KeyEase.HOLD
+	var at = maxOf(keys.indexOfLast { it.tick <= time }, 0)
+	if (keys[at].player) {
+		val next = keys.getOrNull(at + 1)
+		if (time < keys[at].tick || next == null || next.player || !glides(keys[at])) return null
+		at++
+	}
+	var start = keys.subList(0, at).indexOfLast { it.player } + 1
+	var end = keys.subList(at, keys.size).indexOfFirst { it.player }.let { if (it < 0) keys.size else at + it }
+	if (start > 0 && glides(keys[start - 1])) start--
+	if (end < keys.size && glides(keys[end - 1])) end++
+	val path = keys.subList(start, end).map { if (it.player) it.copy(pose = view!!) else it }
+	return pathPose(path, ease, time)
 }
 
 private fun pathPose(keys: List<CameraKey>, ease: CameraEase, time: Double): CameraPose {
@@ -86,19 +95,25 @@ private fun pathPose(keys: List<CameraKey>, ease: CameraEase, time: Double): Cam
 			lerp(from.pose.roll.toDouble(), to.pose.roll.toDouble(), t).toFloat(),
 			lerp(from.pose.fov.toDouble(), to.pose.fov.toDouble(), t).toFloat(),
 		)
-		CameraEase.SMOOTH -> smooth(keys, index, t)
+		CameraEase.SMOOTH -> smooth(keys, index, t, false)
+		CameraEase.MOMENTUM -> smooth(keys, index, t, true)
 	}
 }
 
-private fun smooth(keys: List<CameraKey>, index: Int, t: Double): CameraPose {
+private fun smooth(keys: List<CameraKey>, index: Int, t: Double, keepSpeed: Boolean): CameraPose {
 	val ticks = DoubleArray(keys.size) { keys[it].tick.toDouble() }
 	val yaws = DoubleArray(keys.size)
 	yaws[0] = keys[0].pose.yaw.toDouble()
 	for (i in 1 until keys.size) yaws[i] = yaws[i - 1] + wrapAngle(keys[i].pose.yaw - keys[i - 1].pose.yaw)
 	fun channel(value: (Int) -> Double): Double {
 		val span = ticks[index + 1] - ticks[index]
-		fun tangent(i: Int): Double =
-			if (i == 0 || i == keys.lastIndex) 0.0 else (value(i + 1) - value(i - 1)) / (ticks[i + 1] - ticks[i - 1]) * span
+		fun tangent(i: Int): Double {
+			val ends = i == 0 || i == keys.lastIndex
+			if (ends && !keepSpeed) return 0.0
+			val a = if (i == 0) 0 else i - 1
+			val b = if (i == keys.lastIndex) i else i + 1
+			return (value(b) - value(a)) / (ticks[b] - ticks[a]) * span
+		}
 		val t2 = t * t
 		val t3 = t2 * t
 		return (2 * t3 - 3 * t2 + 1) * value(index) + (t3 - 2 * t2 + t) * tangent(index) +

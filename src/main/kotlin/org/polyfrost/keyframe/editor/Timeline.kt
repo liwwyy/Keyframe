@@ -26,6 +26,8 @@ data class TimelineClip(
 ) {
 	val length: Int get() = end - start
 
+	val lastPlayable: Int get() = maxOf(end - 1, start)
+
 	val duration: Int get() = if (speed == 1f) length else ceil(length / speed.toDouble()).toInt()
 
 	fun sourceTick(offset: Int): Int = start + Math.clamp((offset * speed.toDouble()).toLong(), 0, length)

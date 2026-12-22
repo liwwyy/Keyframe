@@ -16,8 +16,11 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 abstract class Mixin_Graphics_Editor {
 	//? if >=26.1 {
 	@Unique private static final String ENTITY = "entity";
-	//?} else
-	/*@Unique private static final String ENTITY = "submitEntityRenderState";*/
+	@Unique private static final String BOOK = "book";
+	//?} else {
+	/*@Unique private static final String ENTITY = "submitEntityRenderState";
+	@Unique private static final String BOOK = "submitBookModelRenderState";
+	*///?}
 
 	@WrapWithCondition(
 		method = "blurBeforeThisStratum",
@@ -49,6 +52,33 @@ abstract class Mixin_Graphics_Editor {
 
 	@ModifyVariable(method = ENTITY, at = @At("HEAD"), argsOnly = true, ordinal = 3)
 	private int keyframe$previewEntityY1(int y) {
+		return keyframe$previewY(y);
+	}
+
+	@ModifyVariable(method = BOOK, at = @At("HEAD"), argsOnly = true, ordinal = 0)
+	private float keyframe$previewBookScale(float scale) {
+		float poseScale = ScreenReplay.INSTANCE.getExtractingPreview() ? keyframe$pose().m11() : 1f;
+		ScreenReplay.bookScale = poseScale;
+		return scale * poseScale;
+	}
+
+	@ModifyVariable(method = BOOK, at = @At("HEAD"), argsOnly = true, ordinal = 0)
+	private int keyframe$previewBookX0(int x) {
+		return keyframe$previewX(x);
+	}
+
+	@ModifyVariable(method = BOOK, at = @At("HEAD"), argsOnly = true, ordinal = 1)
+	private int keyframe$previewBookY0(int y) {
+		return keyframe$previewY(y);
+	}
+
+	@ModifyVariable(method = BOOK, at = @At("HEAD"), argsOnly = true, ordinal = 2)
+	private int keyframe$previewBookX1(int x) {
+		return keyframe$previewX(x);
+	}
+
+	@ModifyVariable(method = BOOK, at = @At("HEAD"), argsOnly = true, ordinal = 3)
+	private int keyframe$previewBookY1(int y) {
 		return keyframe$previewY(y);
 	}
 

@@ -203,13 +203,10 @@ object Keyframe : KeyframeCore() {
 		Minecraft.getInstance().gui.hud.onDisconnected()
 	}
 
-	override fun playRate(session: KeyframeCore.Session): Float {
-		val rate = TICKS_PER_SECOND * minOf(session.clipSpeed, 1f)
-		if (session.slowed || rate < TICKS_PER_SECOND) {
-			Minecraft.getInstance().level?.tickRateManager()?.setTickRate(rate)
-			session.slowed = rate < TICKS_PER_SECOND
-		}
-		return maxOf(session.clipSpeed, 1f)
+	override fun scaleTicks(session: KeyframeCore.Session, rate: Float) {
+		if (!session.scaled && rate == 1f) return
+		Minecraft.getInstance().level?.tickRateManager()?.setTickRate(TICKS_PER_SECOND * rate)
+		session.scaled = rate != 1f
 	}
 
 	override fun stopped() {
@@ -468,7 +465,12 @@ object Keyframe : KeyframeCore() {
 		gui.chat.clearMessages()
 	}
 
-	override fun playRate(session: KeyframeCore.Session) = session.clipSpeed
+	var tickScale = 1f
+		private set
+
+	override fun scaleTicks(session: KeyframeCore.Session, rate: Float) {
+		tickScale = rate
+	}
 
 	override fun started() {
 		WorldCapture.reset()
@@ -477,6 +479,7 @@ object Keyframe : KeyframeCore() {
 	}
 
 	override fun stopped() {
+		tickScale = 1f
 		ArgentumCompat.forceUnbatchedFont(false)
 		Minecraft.getInstance().resourcePacks.removeServerPack()
 		Minecraft.getInstance().gui.chat.clearMessages()

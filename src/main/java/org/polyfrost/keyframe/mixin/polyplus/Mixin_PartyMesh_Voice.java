@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin.polyplus;
 
+import org.polyfrost.keyframe.recording.OpusFramesKt;
 import org.polyfrost.keyframe.recording.Recorder;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -23,6 +24,6 @@ abstract class Mixin_PartyMesh_Voice {
 
 	@Inject(method = "onCapture", at = @At("HEAD"), require = 0)
 	private void keyframe$recordSpoken(short[] frame, boolean transmit, CallbackInfo ci) {
-		if (transmit) Recorder.writeVoice(SPOKEN, frame, false);
+		if (transmit) Recorder.writeVoice(SPOKEN, frame, false, null, OpusFramesKt.OWN_VOICE_TRACK);
 	}
 }

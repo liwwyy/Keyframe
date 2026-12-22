@@ -11,6 +11,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(GuiRenderer.class)
 abstract class Mixin_GuiRenderer_Editor {
+	@Inject(method = "draw", at = @At("HEAD"))
+	private void keyframe$captureRecordingThumbnail(CallbackInfo ci) {
+		PreviewTexture.captureRecording();
+	}
+
 	@Inject(
 		method = "draw",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;processBlurEffect()V")

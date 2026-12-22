@@ -104,6 +104,17 @@ abstract class Mixin_Camera_Puppet {
 	}
 
 	//? if >=26.1 {
+	@SuppressWarnings("UnusedVariable")
+	@Shadow private float fovModifier;
+	@SuppressWarnings("UnusedVariable")
+	@Shadow private float oldFovModifier;
+
+	@Inject(method = "<init>", at = @At("RETURN"))
+	private void keyframe$initFovModifier(CallbackInfo ci) {
+		fovModifier = 1f;
+		oldFovModifier = 1f;
+	}
+
 	@Inject(method = "update", at = @At("HEAD"))
 	private void keyframe$applyCamera(DeltaTracker deltaTracker, CallbackInfo ci) {
 		Puppet.INSTANCE.applyCamera(deltaTracker);

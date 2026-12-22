@@ -221,6 +221,7 @@ object Thumbnails {
 	private var busy = false
 	private var grid: Grid? = null
 	private var failed = false
+	private var lastRecorded: Pair<Path, Int>? = null
 	private var packs by mutableIntStateOf(selectedPacks())
 
 	var revision by mutableIntStateOf(0)
@@ -253,15 +254,30 @@ object Thumbnails {
 		val list = lists[file to packs] ?: return
 		val tick = Keyframe.tick
 		if (thumbnailAt(list, tick) != null || !Export.ready()) return
+		start(texture, file, tick, packs)
+	}
+
+	internal fun offerRecording(texture: GpuTexture) {
+		pending?.let(::collect)
+		val file = Recorder.file ?: return
+		val tick = Recorder.currentTick
+		if (!working || busy || Keyframe.active || Minecraft.getInstance().level == null) return
+		lastRecorded?.let { (lastFile, lastTick) -> if (lastFile == file && tick - lastTick in 0 until THUMBNAIL_TICKS) return }
+		if (!Export.ready()) return
+		lastRecorded = file to tick
+		start(texture, file, tick, selectedPacks())
+	}
+
+	private fun start(texture: GpuTexture, file: Path, tick: Int, packs: Int) {
 		try {
-			start(texture, file, tick)
+			capture(texture, file, tick, packs)
 		} catch (e: RuntimeException) {
 			LOGGER.warn("Could not capture timeline thumbnails", e)
 			failed = true
 		}
 	}
 
-	private fun start(texture: GpuTexture, file: Path, tick: Int) {
+	private fun capture(texture: GpuTexture, file: Path, tick: Int, packs: Int) {
 		if (!supportsGl32()) {
 			failed = true
 			return

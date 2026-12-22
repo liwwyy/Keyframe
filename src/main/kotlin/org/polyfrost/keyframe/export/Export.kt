@@ -32,7 +32,6 @@ import org.polyfrost.keyframe.compat.gameWindow
 import org.polyfrost.keyframe.compat.hasRenderedAllSections
 import org.polyfrost.keyframe.compat.open
 import org.polyfrost.keyframe.compat.tickRateManager
-import org.polyfrost.keyframe.compat.updateTitle
 *///?}
 //? if <1.21.11 {
 /*import org.polyfrost.keyframe.compat.GpuBuffer
@@ -107,6 +106,10 @@ internal fun audioSamples(frame: Long, fps: Int): Int =
 
 internal fun preRollFrames(startTick: Int, fps: Int): Int = minOf(startTick, MAX_PRE_ROLL_TICKS) * fps / 20
 
+private val HOME = System.getProperty("user.home").orEmpty().trimEnd('/', '\\')
+
+internal fun hideHome(text: String): String = if (HOME.length < 2) text else text.replace(HOME, "~", ignoreCase = true)
+
 object Export {
 	private val LOGGER = LoggerFactory.getLogger("Keyframe")
 	private val READINESS_TIMEOUT = TimeUnit.SECONDS.toNanos(30)
@@ -149,14 +152,7 @@ object Export {
 		}
 		thread(name = "Keyframe Export", isDaemon = true) {
 			try {
-				var shown = -1
-				val ffmpeg = Ffmpeg.resolve(settings.ffmpegPath, ffmpegInstallRoot) { progress ->
-					val percent = (progress * 100).toInt()
-					if (percent != shown) {
-						shown = percent
-						mc.execute { mc.window.setTitle("Keyframe: installing ffmpeg $percent%") }
-					}
-				}
+				val ffmpeg = Ffmpeg.resolve(settings.ffmpegPath, ffmpegInstallRoot)
 				Files.createDirectories(settings.outputDir)
 				val session = Session(settings.withBestEncoder(ffmpeg), totalFrames, startTick, ffmpeg, nv12)
 				mc.execute { begin(session) }
@@ -398,7 +394,6 @@ object Export {
 		session.preview.draw(session.pixels, session.settings.width, session.settings.height, session.previewFrame, session.nv12 != null, lines)
 		session.previewDirty = true
 		session.previewDue = session.settings.preview
-		Minecraft.getInstance().window.setTitle("Keyframe: ${lines.joinToString(", ").take(100)}")
 
 		session.statusTime = now
 		session.statusFrames = session.captured
@@ -688,12 +683,11 @@ object Export {
 
 	private fun done(message: String, success: Boolean) {
 		busy = false
-		val mc = Minecraft.getInstance()
-		mc.execute { mc.updateTitle() }
 		report(message, success)
 	}
 
-	private fun report(message: String, success: Boolean) {
+	private fun report(raw: String, success: Boolean) {
+		val message = hideHome(raw)
 		if (success) LOGGER.info(message) else LOGGER.warn(message)
 		Minecraft.getInstance().execute {
 			if (success) Notifications.success("Keyframe", message) else Notifications.error("Keyframe", message)

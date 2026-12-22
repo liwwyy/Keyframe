@@ -87,6 +87,11 @@ public final class ViewCapture {
         return lastFov;
     }
 
+    public static float playerFov() {
+        float base = Minecraft.getInstance().options.fov().get();
+        return Float.isNaN(playbackFovScale) ? base : playbackFovScale * base;
+    }
+
     public static float lastFov() {
         return lastFov;
     }

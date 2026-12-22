@@ -1,7 +1,9 @@
 package org.polyfrost.keyframe.mixin;
 
 //? if 1.8.9 {
-/*import net.minecraft.client.Minecraft;
+/*import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -11,7 +13,9 @@ import net.minecraft.network.packet.c2s.play.CloseInventoryMenuC2SPacket;
 import net.minecraft.network.packet.s2c.play.ChatMessageS2CPacket;
 import net.minecraft.network.packet.s2c.play.CloseInventoryMenuS2CPacket;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
+import org.polyfrost.keyframe.playback.Keyframe;
 import org.polyfrost.keyframe.playback.PacketTap;
+import org.polyfrost.keyframe.playback.ScreenReplay;
 import org.polyfrost.keyframe.recording.Highlights;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -40,6 +44,11 @@ abstract class Mixin_ClientPlayNetworkHandler_Core {
 		int id = close.id;
 		LocalPlayer player = this.minecraft.player;
 		if (player != null && player.containerMenu.networkId != id) PacketTap.local(new CloseInventoryMenuS2CPacket(id));
+	}
+
+	@ModifyExpressionValue(method = "handleCustomPayload", at = @At(value = "FIELD", target = "Lnet/minecraft/client/Minecraft;screen:Lnet/minecraft/client/gui/screens/Screen;"))
+	private Screen keyframe$tradeOffersForPreview(Screen screen) {
+		return Keyframe.INSTANCE.getPreviewing() ? ScreenReplay.INSTANCE.getPreviewed() : screen;
 	}
 
 	@Inject(method = "closeWorld", at = @At("HEAD"))

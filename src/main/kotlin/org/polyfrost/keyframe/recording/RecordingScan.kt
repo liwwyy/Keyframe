@@ -49,6 +49,7 @@ class RecordingInfo(
 	val entries: List<Int> = emptyList(),
 	val worlds: List<Int> = emptyList(),
 	val world: String = "",
+	val resumes: Set<Int> = emptySet(),
 ) {
 	val fileName: String get() = path.fileName.toString()
 	val isClipFile: Boolean get() = path.nameWithoutExtension.endsWith(".clip")
@@ -61,9 +62,15 @@ class RecordingInfo(
 		get() = if (clip == null) recordingLabel(path) else recordingLabel(path, clip, clipTitle(clipHighlights) ?: "Clip")
 
 	fun withClips(clips: List<Clip>, clip: Clip? = null) =
-		RecordingInfo(path, clips, firstTick, lastTick, activity, screens, highlights, playable, thumbnails, clip, tracks, windowSize, entries, worlds, world)
+		RecordingInfo(path, clips, firstTick, lastTick, activity, screens, highlights, playable, thumbnails, clip, tracks, windowSize, entries, worlds, world, resumes)
 
-	fun splitClips(): List<RecordingInfo> = if (!isClipFile || clips.isEmpty()) listOf(this) else clips.map { withClips(listOf(it), it) }
+	fun splitClips(): List<RecordingInfo> {
+		val takes = clips.fold(emptyList<List<Clip>>()) { acc, clip ->
+			if (clip.start in resumes && acc.isNotEmpty()) acc.dropLast(1) + listOf(acc.last() + clip) else acc + listOf(listOf(clip))
+		}
+		if (takes.isEmpty() || !isClipFile && takes.size == 1) return listOf(this)
+		return takes.map { withClips(it, Clip(it.first().start, it.last().end)) }
+	}
 }
 
 internal fun clipTitle(highlights: List<Highlight>): String? {
@@ -97,6 +104,8 @@ internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
 	val entries = mutableListOf<Int>()
 	val worlds = mutableListOf<Int>()
 	val entryTracker = EntryTracker()
+	val resumes = HashSet<Int>()
+	var takeStart = -1
 	var clipStart = -1
 	var screenStart = -1
 	var windowSize: Pair<Int, Int>? = null
@@ -114,10 +123,20 @@ internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
 					while (packets.size <= bucket) packets += 0L
 					packets[bucket]++
 				}
-				ReplayFile.MARKER -> {
-					if (record.payload[0] == ReplayFile.MARKER_START) {
+				ReplayFile.MARKER -> when (record.payload[0]) {
+					ReplayFile.MARKER_START -> {
+						takeStart = record.tick
 						clipStart = record.tick
-					} else if (clipStart >= 0) {
+					}
+					ReplayFile.MARKER_RESUME -> {
+						resumes += record.tick
+						clipStart = record.tick
+					}
+					ReplayFile.MARKER_CANCEL -> {
+						clips.removeAll { clip -> clip.start >= takeStart }
+						clipStart = -1
+					}
+					else -> if (clipStart >= 0) {
 						clips += Clip(clipStart, record.tick)
 						clipStart = -1
 					}
@@ -153,6 +172,7 @@ internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
 		entries = entries,
 		worlds = worlds,
 		world = reader.header.world,
+		resumes = resumes,
 	)
 }
 

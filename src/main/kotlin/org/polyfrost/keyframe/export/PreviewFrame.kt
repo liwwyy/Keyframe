@@ -41,7 +41,7 @@ object PreviewFrame {
 		val bottom = (area.bottom * window.height).toInt()
 		graphics.pose().pushMatrix().scale(1f / window.guiScale)
 		graphics.fill(left, top, right, bottom, BLACK)
-		graphics.blitPreview(view, left, top, right, bottom, PreviewTexture.crop.u0, PreviewTexture.crop.u1, 1f, 0f)
+		if (PreviewTexture.filled) graphics.blitPreview(view, left, top, right, bottom, PreviewTexture.crop.u0, PreviewTexture.crop.u1, 1f, 0f)
 		graphics.pose().popMatrix()
 	}
 
@@ -158,6 +158,7 @@ object PreviewFrame {
 		GlStateManager.pushMatrix()
 		GlStateManager.scalef(scale, scale, 1f)
 		GuiElement.fill(left.toInt(), top.toInt(), right.toInt(), bottom.toInt(), BLACK)
+		if (!PreviewTexture.filled) return GlStateManager.popMatrix()
 		GlStateManager.enableTexture()
 		GlStateManager.disableAlphaTest()
 		GlStateManager.color4f(1f, 1f, 1f, 1f)

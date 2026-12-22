@@ -111,8 +111,14 @@ object Recorder {
 	var recording = false
 		private set
 
+	var paused = false
+		private set
+
 	val writing: Boolean
 		get() = writer != null
+
+	internal val file: Path?
+		get() = path.takeIf { writer != null }
 
 	@Synchronized
 	@JvmOverloads
@@ -284,7 +290,7 @@ object Recorder {
 	fun writeVoice(stream: Int, pcm: ShortArray?, stereo: Boolean, position: VoicePosition? = null, track: String = VOICE_CHAT_TRACK) {
 		val writer = writer ?: return
 		if (pcm == null || pcm.all { it == 0.toShort() }) return
-		if (track == VOICE_CHAT_TRACK && !KeyframeConfig.recordVoice) return
+		if ((track == VOICE_CHAT_TRACK || track == OWN_VOICE_TRACK) && !KeyframeConfig.recordVoice) return
 		val tick = currentTick
 		val opus = OpusFrames.encode(stream, pcm, stereo) ?: return
 		writer.write(ReplayFile.VOICE, tick, encodeVoice(VoiceFrame(stream, track, stereo, position, opus)))
@@ -307,7 +313,6 @@ object Recorder {
 	@Synchronized
 	fun marker(kind: Byte) {
 		val writer = writer ?: return
-		hasRecording = true
 		writer.write(ReplayFile.MARKER, currentTick, byteArrayOf(kind))
 	}
 
@@ -315,8 +320,26 @@ object Recorder {
 	fun toggle() {
 		if (writer == null) return
 		recording = !recording
+		paused = false
+		if (!recording) hasRecording = true
 		marker(if (recording) ReplayFile.MARKER_START else ReplayFile.MARKER_STOP)
 		if (!recording && connection == null) finish()
+	}
+
+	@Synchronized
+	fun togglePause() {
+		if (writer == null || !recording) return
+		paused = !paused
+		marker(if (paused) ReplayFile.MARKER_PAUSE else ReplayFile.MARKER_RESUME)
+	}
+
+	@Synchronized
+	fun cancel() {
+		if (writer == null || !recording) return
+		recording = false
+		paused = false
+		marker(ReplayFile.MARKER_CANCEL)
+		if (connection == null) finish()
 	}
 
 	@Synchronized
@@ -381,8 +404,12 @@ object Recorder {
 	@JvmOverloads
 	fun finish(wait: Boolean = true) {
 		val writer = writer ?: return
-		if (recording) marker(ReplayFile.MARKER_STOP)
+		if (recording) {
+			marker(ReplayFile.MARKER_STOP)
+			hasRecording = true
+		}
 		recording = false
+		paused = false
 		writeHeldClips()
 		ExternalAudio.stop()
 		this.writer = null
@@ -411,14 +438,19 @@ object Recorder {
 	private fun split(path: Path, lastClipTick: Int, hasRecording: Boolean, protocol: Int) {
 		val clips = clipFile(path)
 		when {
-			lastClipTick < 0 && !hasRecording -> Files.deleteIfExists(path)
+			lastClipTick < 0 && !hasRecording -> {
+				Files.deleteIfExists(path)
+				Files.deleteIfExists(thumbnailFile(path))
+			}
 			lastClipTick < 0 -> {}
 			!hasRecording -> {
 				Files.createDirectories(clipsDirectory)
 				Files.move(path, clips, StandardCopyOption.REPLACE_EXISTING)
+				if (Files.exists(thumbnailFile(path))) Files.move(thumbnailFile(path), thumbnailFile(clips), StandardCopyOption.REPLACE_EXISTING)
 			}
 			else -> {
 				Files.createDirectories(clipsDirectory)
+				if (Files.exists(thumbnailFile(path))) Files.copy(thumbnailFile(path), thumbnailFile(clips), StandardCopyOption.REPLACE_EXISTING)
 				copyRecords(path, clips, protocol) { it.type != ReplayFile.MARKER && it.tick <= lastClipTick }
 				copyRecords(path, path, protocol) { it.type != ReplayFile.CLIP }
 			}

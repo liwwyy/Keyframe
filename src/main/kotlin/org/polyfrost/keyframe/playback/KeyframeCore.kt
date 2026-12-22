@@ -57,8 +57,10 @@ import java.util.zip.Adler32
 import java.util.zip.CRC32
 import java.util.zip.Deflater
 import java.util.zip.Inflater
+import kotlin.math.ceil
 
 private const val ROLL_BUDGET_NANOS = 25_000_000L
+private const val CATCH_UP_GAP_NANOS = 500_000L
 private const val SETTLE_TICKS = 5
 private val CARRIED_TYPES = setOf(ReplayFile.SNAPSHOT, ReplayFile.SCREEN_TRANSITION, ReplayFile.SCREEN_STATE, ReplayFile.CHANNEL, ReplayFile.CHAT_HISTORY)
 private const val CHECKPOINT_TICKS = 200
@@ -220,7 +222,7 @@ abstract class KeyframeCore {
 
 	internal abstract fun clearWorld(level: ClientLevel, player: LocalPlayer)
 
-	internal abstract fun playRate(session: Session): Float
+	internal abstract fun scaleTicks(session: Session, rate: Float)
 
 	protected open fun started() {}
 
@@ -251,6 +253,8 @@ abstract class KeyframeCore {
 	internal open fun observeRecorded(payload: ByteArray, id: Int) {}
 
 	private var session: Session? = null
+	private var tickEnded = 0L
+	private var burst = 0
 
 	val active: Boolean
 		get() = session != null
@@ -264,6 +268,12 @@ abstract class KeyframeCore {
 
 	val tick: Int
 		get() = session?.tick ?: 0
+
+	fun time(partialTick: Float): Double {
+		val session = session ?: return 0.0
+		if (session.preview && !session.playing) return session.tick.toDouble()
+		return session.tick + partialTick.toDouble()
+	}
 
 	val previewing: Boolean
 		get() = session?.preview == true
@@ -296,6 +306,9 @@ abstract class KeyframeCore {
 
 	val rolling: Boolean
 		get() = session?.let { it.preview && it.tick < it.rollTo } == true
+
+	val quietLeadIn: Boolean
+		get() = session?.let { it.export?.quietLeadIn == true && it.tick < it.clip.start } == true
 
 	val canRewind: Boolean
 		get() = session?.let { !it.worldChanged || it.checkpoints.any { checkpoint -> checkpoint.tick < it.tick } || fileWorld(it, it.tick - 1) != null } == true
@@ -583,7 +596,12 @@ abstract class KeyframeCore {
 		}
 	}
 
+	fun endTick() {
+		tickEnded = System.nanoTime()
+	}
+
 	fun pump() {
+		burst = if (System.nanoTime() - tickEnded < CATCH_UP_GAP_NANOS) burst + 1 else 0
 		val session = session ?: return
 		if (!session.channel.isOpen) return stop(Minecraft.getInstance().gui.screen() ?: TitleScreen())
 		LocalEvents.muted { pump(session) }
@@ -602,16 +620,14 @@ abstract class KeyframeCore {
 			return
 		}
 
-		if (settled) LocalEvents.settleLoops()
+		if (settled && !quietLeadIn) LocalEvents.settleLoops()
 
 		if (session.preview) {
 			if (session.settle > 0) session.settle--
-			val rate = playRate(session)
-			if (session.playing) {
-				session.carry += session.speed * rate
-				val steps = session.carry.toInt()
-				session.carry -= steps
-				repeat(minOf(steps, session.clip.end - session.tick)) { advance(session) }
+			val rate = session.clipSpeed * if (session.playing) session.speed else 1
+			scaleTicks(session, rate)
+			if (session.playing && burst < ceil(rate)) {
+				if (session.tick < session.clip.end) advance(session)
 				ScreenReplay.tickPreview()
 			}
 			return
@@ -744,8 +760,7 @@ abstract class KeyframeCore {
 		var speed = 1
 		var clipSpeed = 1f
 		var timeOfDay = export?.timeOfDay
-		var carry = 0f
-		var slowed = false
+		var scaled = false
 		var settle = SETTLE_TICKS
 		var tick = 0
 		var pending: ReplayRecord? = null

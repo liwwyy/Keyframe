@@ -339,6 +339,15 @@ class FfmpegTest {
 	}
 
 	@Test
+	fun `best encoder uses videotoolbox on macs`() {
+		val mac = listOf(VideoEncoder.X264, VideoEncoder.X265, VideoEncoder.VIDEOTOOLBOX_H264, VideoEncoder.VIDEOTOOLBOX_HEVC)
+		assertEquals(VideoEncoder.VIDEOTOOLBOX_H264, bestEncoder(mac, Container.MP4, ColorFormat.YUV420))
+		val command = Ffmpeg.videoCommand(Path.of("ffmpeg"), settings(VideoEncoder.VIDEOTOOLBOX_H264), Path.of("out.mkv")).joinToString(" ")
+		assertTrue("-c:v h264_videotoolbox" in command)
+		assertTrue("-q:v 64" in command)
+	}
+
+	@Test
 	fun probeUsesAFormatTheEncoderAccepts() {
 		val ffmpeg = Path.of("ffmpeg")
 		val nvenc = Ffmpeg.probeCommand(ffmpeg, VideoEncoder.NVENC_H264)

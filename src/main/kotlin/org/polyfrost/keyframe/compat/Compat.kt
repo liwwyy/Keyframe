@@ -668,8 +668,6 @@ internal fun Minecraft.execute(task: Runnable) {
 	submit(task)
 }
 
-internal fun Minecraft.updateTitle() = Display.setTitle("Minecraft 1.8.9")
-
 internal fun Minecraft.resizeGui() {
 	val window = Window(this)
 	screen?.resize(this, window.width, window.height)
@@ -782,8 +780,6 @@ internal object GameWindow {
 		set(value) {
 			mc.height = value
 		}
-
-	fun setTitle(title: String) = Display.setTitle(title)
 
 	fun queryFramebufferSize() = FramebufferSize(Display.getWidth(), Display.getHeight())
 }

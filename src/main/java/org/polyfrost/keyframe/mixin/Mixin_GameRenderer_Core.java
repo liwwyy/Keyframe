@@ -130,6 +130,7 @@ abstract class Mixin_GameRenderer_Core {
 	private void keyframe$fitHud(Gui gui, float tickDelta, Operation<Void> original) {
 		PreviewFrame.fitGui(() -> {
 			if (Export.renderHud()) original.call(gui, tickDelta);
+			else Minecraft.getInstance().gameRenderer.setupGuiState();
 			TitleOverlay.draw();
 		});
 	}
