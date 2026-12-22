@@ -10,6 +10,8 @@ import org.polyfrost.keyframe.playback.FreeCamera;
 
 import static org.polyfrost.keyframe.editor.CameraPathKt.DEFAULT_FOV;
 
+// Keep the version-gated static capture hooks in Java with their Java mixin callers.
+@SuppressWarnings("PreferKotlin")
 public final class ViewCapture {
 
     private static float yawOffset;

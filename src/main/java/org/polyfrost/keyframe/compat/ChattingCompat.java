@@ -1,5 +1,7 @@
 package org.polyfrost.keyframe.compat;
 
+// Keep the Java interface and static field used by the Chatting mixin bridge.
+@SuppressWarnings("PreferKotlin")
 public final class ChattingCompat {
 
     public interface Peek {
