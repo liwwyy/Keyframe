@@ -104,8 +104,10 @@ abstract class Mixin_Camera_Puppet {
 	}
 
 	//? if >=26.1 {
+	// The target Camera reads this shadowed field when calculating the current FOV.
 	@SuppressWarnings("UnusedVariable")
 	@Shadow private float fovModifier;
+	// The target Camera reads this shadowed field when interpolating the FOV.
 	@SuppressWarnings("UnusedVariable")
 	@Shadow private float oldFovModifier;
 
