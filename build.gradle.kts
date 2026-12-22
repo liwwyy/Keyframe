@@ -35,9 +35,7 @@ if (isOrnithe) {
     }
     val bundledCeleritas = layout.buildDirectory.dir("bundled-celeritas")
     val extractCeleritas = tasks.register<Sync>("extractCeleritas") {
-        from(argentumArchive.elements.map { archives ->
-            archives.map { zipTree(it.asFile) }
-        }) {
+        from(zipTree(argentumArchive.singleFile)) {
             include("META-INF/jars/celeritas-common-*.jar")
             eachFile { path = "celeritas-common.jar" }
             includeEmptyDirs = false
